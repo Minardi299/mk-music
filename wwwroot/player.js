@@ -169,6 +169,15 @@
             $('npf-repeat').classList.toggle('on', vm.repeat);
             $('npf-shuffle').classList.toggle('on', vm.shuffle);
 
+            var nx = idx >= 0 ? queue[idx + 1] : null;
+            $('npf-next-card').hidden = !nx;
+            if (nx) {
+                txt($('npf-next-title'), nx.title || '');
+                txt($('npf-next-artist'), nx.author || '');
+                txt($('npf-next-art'), mono(nx.title));
+                sty($('npf-next-art'), 'background', tint(nx.url || ''));
+            }
+
             var btn = $('npf-lyrbtn');
             txt(btn, vm.tab === 'lyrics' ? 'Cover' : 'Lyrics');
             btn.classList.toggle('on', vm.tab === 'lyrics');
@@ -177,8 +186,16 @@
             paintLyrics(false);
         }
 
-        sty($('np-prog'), 'width',
-            ((isFinite(vm.dur) && vm.dur > 0) ? (vm.pos / vm.dur) * 100 : 0) + '%');
+        var frac = (isFinite(vm.dur) && vm.dur > 0) ? (vm.pos / vm.dur) * 100 : 0;
+        sty($('np-prog'), 'width', frac + '%');
+        sty($('np-fill'), 'width', frac + '%');
+        txt($('np-pos'), fmt(vm.pos));
+        txt($('np-dur'), isFinite(vm.dur) ? fmt(vm.dur) : '0:00');
+        if (bar) {
+            bar.querySelector('#np-shuffle').classList.toggle('on', vm.shuffle);
+            bar.querySelector('#np-repeat').classList.toggle('on', vm.repeat);
+            bar.querySelector('#np-panel').classList.toggle('on', vm.fullOpen);
+        }
     }
 
     // --- the mini bar + full-screen now playing (created once, re-attached as needed) ---
@@ -206,6 +223,7 @@
     var I_SHUFFLE = ico('<path d="m18 14 4 4-4 4" /> <path d="m18 2 4 4-4 4" /> <path d="M2 18h1.973a4 4 0 0 0 3.3-1.7l5.454-8.6a4 4 0 0 1 3.3-1.7H22" /> <path d="M2 6h1.972a4 4 0 0 1 3.6 2.2" /> <path d="M22 18h-6.041a4 4 0 0 1-3.3-1.8l-.359-.45" />');
     var I_REPEAT = ico('<path d="m17 2 4 4-4 4" /> <path d="M3 11v-1a4 4 0 0 1 4-4h14" /> <path d="m7 22-4-4 4-4" /> <path d="M21 13v1a4 4 0 0 1-4 4H3" />');
     var I_DOWN = ico('<path d="m6 9 6 6 6-6" />');
+    var I_PANEL = ico('<rect width="18" height="18" x="3" y="3" rx="2" /> <path d="M15 3v18" />');
     var PLAY_PAUSE = '<span class="i-play">' + I_PLAY + '</span><span class="i-pause">' + I_PAUSE + '</span>';
 
     function injectBar() {
@@ -221,10 +239,22 @@
                     '<span class="np-meta"><span class="np-title" id="np-title">—</span>' +
                     '<span class="np-sub" id="np-sub"></span></span>' +
                   '</button>' +
-                  '<span class="np-ctl">' +
-                    '<button class="np-skip" id="np-prev" aria-label="Previous">' + I_PREV + '</button>' +
-                    '<button class="np-play" id="np-play" aria-label="Play/Pause">' + PLAY_PAUSE + '</button>' +
-                    '<button class="np-skip" id="np-next" aria-label="Next">' + I_NEXT + '</button>' +
+                  '<div class="np-center">' +
+                    '<span class="np-ctl">' +
+                      '<button class="np-skip np-side" id="np-shuffle" aria-label="Shuffle">' + I_SHUFFLE + '</button>' +
+                      '<button class="np-skip" id="np-prev" aria-label="Previous">' + I_PREV + '</button>' +
+                      '<button class="np-play" id="np-play" aria-label="Play/Pause">' + PLAY_PAUSE + '</button>' +
+                      '<button class="np-skip" id="np-next" aria-label="Next">' + I_NEXT + '</button>' +
+                      '<button class="np-skip np-side" id="np-repeat" aria-label="Repeat">' + I_REPEAT + '</button>' +
+                    '</span>' +
+                    '<div class="np-seekrow">' +
+                      '<span class="np-time" id="np-pos">0:00</span>' +
+                      '<div class="np-seek" id="np-seek"><div class="np-track"><div class="np-fill" id="np-fill"></div></div></div>' +
+                      '<span class="np-time" id="np-dur">0:00</span>' +
+                    '</div>' +
+                  '</div>' +
+                  '<span class="np-right">' +
+                    '<button class="np-skip" id="np-panel" aria-label="Now playing">' + I_PANEL + '</button>' +
                   '</span>' +
                 '</div>' +
                 '<div class="np-status" id="np-status"></div>' +
@@ -265,6 +295,14 @@
                     '<button class="npf-step" id="npf-next" aria-label="Next">' + I_NEXT + '</button>' +
                     '<button class="npf-side" id="npf-repeat" aria-label="Repeat">' + I_REPEAT + '</button>' +
                   '</div>' +
+                  '<button class="npf-next" id="npf-next-card" hidden>' +
+                    '<span class="npf-next-h">Up next</span>' +
+                    '<span class="npf-next-row">' +
+                      '<span class="npf-next-art" id="npf-next-art"></span>' +
+                      '<span class="npf-next-text"><span class="npf-next-title" id="npf-next-title"></span>' +
+                      '<span class="npf-next-artist" id="npf-next-artist"></span></span>' +
+                    '</span>' +
+                  '</button>' +
                 '</div>';
             fullEl = f;
         }
@@ -354,12 +392,19 @@
         $('npf-prev').addEventListener('click', prev);
         $('np-open').addEventListener('click', openFull);
         $('npf-close').addEventListener('click', closeFull);
-        $('npf-shuffle').addEventListener('click', function () { setShuffle(!vm.shuffle); });
-        $('npf-repeat').addEventListener('click', function () {
+        function toggleShuffle() { setShuffle(!vm.shuffle); }
+        function toggleRepeat() {
             set({ repeat: !vm.repeat });
             localStorage.setItem('ytdl-repeat', vm.repeat ? '1' : '0');
-        });
+        }
+        $('npf-shuffle').addEventListener('click', toggleShuffle);
+        $('np-shuffle').addEventListener('click', toggleShuffle);
+        $('npf-repeat').addEventListener('click', toggleRepeat);
+        $('np-repeat').addEventListener('click', toggleRepeat);
         $('npf-seek').addEventListener('click', seekFromEvent);
+        $('np-seek').addEventListener('click', seekFromEvent);
+        $('np-panel').addEventListener('click', function () { if (vm.fullOpen) closeFull(); else openFull(); });
+        $('npf-next-card').addEventListener('click', next);
         $('npf-lyrbtn').addEventListener('click', function () { setTab(vm.tab === 'lyrics' ? 'cover' : 'lyrics'); });
         // The remembered Cover/Lyrics choice is already in vm; render() applies it.
         // Reading ahead by hand should pause the auto-scroll, not fight it. Keyed off
@@ -853,6 +898,7 @@
 
     window.ytdlPlayer = {
         play: play,
+        tint: tint, mono: mono,
         // Play/pause a single track from a button carrying data-track-url/title/artist
         // (keeps titles with quotes out of inline onclick strings).
         playEl: function (el) {

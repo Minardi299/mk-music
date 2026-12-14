@@ -9,6 +9,28 @@
 
 <h1 class="page-h1">Playlists</h1>
 
+@* Desktop tiles. playlist-offline.js toggles hidden on the empty data-pl-detail marker, so CSS can mark the open tile. *@
+<div class="pl-tiles">
+    @foreach (var pl in _playlists)
+    {
+        <div class="pl-tile">
+            <button class="pl-tile-hit" onclick="ytdlPl.toggle('@pl.Id')">
+                <span class="pl-tile-art" style="background:@TrackVisuals.Tint(pl.Id)">@TrackVisuals.Mono(pl.Name)</span>
+                <span class="pl-tile-name">@pl.Name</span>
+                <i data-pl-detail="@pl.Id" hidden></i>
+            </button>
+            <button class="pl-tile-play" title="Play all" aria-label="Play @pl.Name"
+                    onclick="ytdlPlayer.playFromApi('@pl.Id')">
+                <svg class="ico ico-fill" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12 7A2 2 0 0 1 5 19z" /></svg>
+            </button>
+        </div>
+    }
+    <button class="pl-tile pl-tile-new needs-circuit" @onclick="OpenCreateDialog">
+        <span class="pl-tile-art"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /> <path d="M12 5v14" /></svg></span>
+        <span class="pl-tile-name">New playlist</span>
+    </button>
+</div>
+
 <div class="pl-list">
     <button class="btn-dashed needs-circuit" @onclick="OpenCreateDialog">+ New playlist</button>
 

@@ -11,6 +11,7 @@
 
 :root {
     color-scheme: dark;   /* dark native scrollbars and form controls */
+    scrollbar-color: var(--line-3) transparent;
     --bg: #06070A;         /* backdrop behind the phone column */
     --surface: #0A0B0D;     /* the column itself */
     --card: #101216;
@@ -752,6 +753,10 @@ body:not(.has-players) .pl-cast { display: none; }
 .plr-mute.on { border-color: #E3B341; }
 
 .np-ctl { display: flex; align-items: center; gap: 2px; flex: 0 0 auto; }
+.np-skip.on { color: var(--accent); }
+/* Desktop-only parts of the player and the home page. */
+.np-center { display: contents; }
+.np-side, .np-seekrow, .np-right, .npf-next, .pl-tiles, .side-coll { display: none; }
 
 /* playlist-offline.js writes text glyphs into these; draw the Lucide icon over them instead.
    The download toggle keeps its text while it shows progress (busy %, partial n/m). */
@@ -838,7 +843,7 @@ body:not(.has-players) .pl-cast { display: none; }
 
     .tabbar {
         grid-area: nav; flex-direction: column; justify-content: flex-start; gap: 4px;
-        padding: 8px 16px 16px;
+        padding: 8px 16px 16px; min-height: 0;
         border-bottom: 1px solid var(--line); border-radius: 0 0 16px 16px;
     }
     .tab {
@@ -872,14 +877,26 @@ body:not(.has-players) .pl-cast { display: none; }
     .np-row { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); padding: 0; }
     .np-open { grid-column: 1 / -1; grid-row: 1; padding: 12px 20px 14px; border-radius: 16px; transition: background .15s; }
     .np-open:hover { background: rgba(255, 255, 255, .025); }
-    .np-ctl { grid-column: 2; grid-row: 1; position: relative; z-index: 1; }
-    .np-prog { pointer-events: none; }
+    /* Transport and seek bar in the middle, panel toggle on the right; both sit above the track button. */
+    .np-center {
+        grid-column: 2; grid-row: 1; position: relative; z-index: 1; pointer-events: none;
+        display: flex; flex-direction: column; align-items: center; gap: 2px; width: min(560px, 42vw);
+    }
+    .np-center button, .np-seek { pointer-events: auto; }
+    .np-side { display: grid; }
+    .np-seekrow { display: flex; align-items: center; gap: 10px; width: 100%; }
+    .np-time { min-width: 38px; font-size: 11.5px; color: var(--muted); font-variant-numeric: tabular-nums; text-align: center; }
+    .np-seek { flex: 1; height: 16px; display: flex; align-items: center; cursor: pointer; }
+    .np-track { width: 100%; height: 4px; border-radius: 999px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+    .np-fill { height: 100%; width: 0; border-radius: 999px; background: var(--text); }
+    .np-seek:hover .np-fill { background: var(--accent); }
+    .np-right { grid-column: 3; grid-row: 1; justify-self: end; align-self: center; position: relative; z-index: 1; display: flex; padding-right: 16px; }
+    .np-prog { display: none; }
     .np-art { width: 56px; height: 56px; border-radius: 10px; font-size: 16px; }
     .np-ctl { gap: 8px; }
     .np-play { width: 48px; height: 48px; background: var(--accent); color: var(--on-accent); }
     .np-play:hover { background: var(--accent-hi); }
     .np-play.loading::after { border-color: rgba(10, 11, 13, .3); border-top-color: var(--on-accent); }
-    .np-prog { left: 20px; right: 20px; bottom: 5px; }
     .np-status { padding: 0 20px 12px; }
 
     /* Now playing as a docked panel. */
@@ -912,8 +929,82 @@ body:not(.has-players) .pl-cast { display: none; }
     /* Wide pages: player cards in a grid, the add card across it. */
     .plr-page { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 16px; align-items: start; }
     .plr-page > .plr-add, .plr-page > .btn-dashed { grid-column: 1 / -1; }
-    .pl-art { width: 64px; height: 64px; font-size: 20px; }
-    .pl-head { padding: 16px; gap: 10px; }
+    /* Home: tile grid on top; the open playlist shows below it as a section. */
+    .pl-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    .pl-tile {
+        position: relative; display: flex; align-items: center; height: 64px; overflow: hidden;
+        border-radius: 8px; background: var(--card-2); transition: background .15s;
+    }
+    .pl-tile:hover { background: var(--elev); }
+    .pl-tile:has([data-pl-detail]:not([hidden])) { background: var(--elev); box-shadow: inset 0 0 0 1px var(--accent-45); }
+    .pl-tile-hit {
+        flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: 14px; padding: 0 60px 0 0;
+        background: none; border: 0; color: inherit; text-align: left; cursor: pointer;
+    }
+    .pl-tile-art {
+        width: 64px; height: 64px; flex: 0 0 auto; display: grid; place-items: center;
+        font-family: var(--display); font-weight: 700; font-size: 18px; color: rgba(255, 255, 255, .9);
+    }
+    .pl-tile-name { min-width: 0; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .pl-tile-play {
+        position: absolute; right: 12px; top: 50%; translate: 0 -50%; width: 40px; height: 40px;
+        display: grid; place-items: center; border: 0; border-radius: 999px; cursor: pointer;
+        background: var(--accent); color: var(--on-accent); box-shadow: 0 6px 16px rgba(0, 0, 0, .4);
+        opacity: 0; transition: opacity .15s, transform .12s ease-out;
+    }
+    .pl-tile-play .ico { width: 18px; height: 18px; }
+    .pl-tile:hover .pl-tile-play, .pl-tile:focus-within .pl-tile-play { opacity: 1; }
+    .pl-tile-play:active { transform: scale(.96); }
+    @media (hover: none) { .pl-tile-play { opacity: 1; } }
+    .pl-tile-new { border: 1px dashed var(--line-3); background: transparent; color: var(--text-2); cursor: pointer; padding: 0; gap: 14px; font: inherit; text-align: left; }
+    .pl-tile-new .pl-tile-art { background: var(--card-2); color: var(--text-2); }
+    .pl-tile-new:hover { color: var(--text); }
+
+    .pl-list > .btn-dashed { display: none; }
+    .pl-card:not(:has(.pl-body:not([hidden]))) { display: none; }
+    .pl-list:not(:has(.pl-body:not([hidden])))::before {
+        content: "Pick a playlist to see its tracks."; display: block; padding: 40px 0; color: var(--muted); font-size: 14px; text-align: center;
+    }
+    .pl-card { margin-top: 36px; border: 0; border-radius: 0; background: none; overflow: visible; }
+    .pl-card.is-current { border-color: transparent; }
+    .pl-head { padding: 0 0 20px; gap: 20px; }
+    .pl-id { gap: 20px; }
+    .pl-art { width: 96px; height: 96px; border-radius: 12px; font-size: 30px; }
+    .pl-caret { display: none; }
+    .pl-name { font-size: 30px; }
+    .pl-meta { padding-left: 0; margin-top: 6px; font-size: 13px; }
+    .pl-body { border-top: 0; padding: 0; }
+
+    /* Sidebar: the playlists, under the nav. */
+    .side-coll { display: flex; flex-direction: column; min-height: 0; flex: 1; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .side-coll[hidden] { display: none; }
+    .side-coll-h { padding: 0 8px 8px; font-size: 12.5px; color: var(--muted); }
+    .side-coll-list { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line-3) transparent; }
+    .side-pl { display: flex; align-items: center; gap: 12px; padding: 7px 8px; border-radius: 10px; color: var(--text); }
+    .side-pl:hover { background: var(--elev); color: var(--text); }
+    .side-pl-art {
+        width: 40px; height: 40px; flex: 0 0 auto; border-radius: 6px; display: grid; place-items: center;
+        font-family: var(--display); font-weight: 700; font-size: 13px; color: rgba(255, 255, 255, .9);
+    }
+    .side-pl-text { min-width: 0; }
+    .side-pl-name { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .side-pl-meta { display: block; font-size: 12px; color: var(--muted); }
+
+    /* Now playing: the next track in the queue; a click skips to it. */
+    .npf-next:not([hidden]) {
+        display: block; width: 100%; padding: 12px 14px; text-align: left; cursor: pointer;
+        border: 1px solid var(--line-2); border-radius: 14px; background: var(--card); color: var(--text);
+    }
+    .npf-next:hover { border-color: var(--line-3); }
+    .npf-next-h { display: block; font-size: 12px; color: var(--muted); }
+    .npf-next-row { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+    .npf-next-art {
+        width: 40px; height: 40px; flex: 0 0 auto; border-radius: 6px; display: grid; place-items: center;
+        font-family: var(--display); font-weight: 700; font-size: 13px; color: rgba(255, 255, 255, .9);
+    }
+    .npf-next-text { min-width: 0; }
+    .npf-next-title { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .npf-next-artist { display: block; font-size: 12.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 }
 
 /* ----------------------------------------------------- reduced motion -- */

@@ -258,6 +258,49 @@ window.ytdlUI = (function () {
         } catch (e) { txt(el, 'offline cache unavailable'); }
     }
 
+    // ===== Sidebar collection =====
+    // Writes only when the list changed: these nodes sit outside .np-bar, so every write
+    // makes playlist-offline.js sync, and its sync calls refresh() again.
+    var fetchedPls = null, fetchingPls = false;
+    function paintCollection() {
+        var box = $('side-coll'), list = $('side-coll-list');
+        if (!box || !list || !window.ytdlOffline || !window.ytdlPlayer) return;
+        var pls = ytdlOffline.manifest() || fetchedPls;
+        if (!pls) {
+            // No device copy yet (the Playlists page saves it): fetch once.
+            if (!fetchingPls) {
+                fetchingPls = true;
+                fetch('/api/playlists', { cache: 'no-store' })
+                    .then(function (r) { return r.ok ? r.json() : []; })
+                    .then(function (j) { fetchedPls = Array.isArray(j) ? j : []; paintCollection(); })
+                    .catch(function () { });
+            }
+            return;
+        }
+        var sig = pls.map(function (p) { return p.id + '\u0001' + p.name + '\u0001' + p.tracks.length; }).join('\u0002');
+        if (list._sig === sig) return;
+        list._sig = sig;
+        box.hidden = pls.length === 0;
+        list.replaceChildren.apply(list, pls.map(function (p) {
+            var a = document.createElement('a');
+            a.className = 'side-pl';
+            a.href = '';
+            a.innerHTML = '<span class="side-pl-art"></span><span class="side-pl-text">' +
+                '<span class="side-pl-name"></span><span class="side-pl-meta"></span></span>';
+            var art = a.children[0];
+            art.textContent = ytdlPlayer.mono(p.name);
+            art.style.background = ytdlPlayer.tint(p.id);
+            a.querySelector('.side-pl-name').textContent = p.name;
+            a.querySelector('.side-pl-meta').textContent = p.tracks.length === 1 ? '1 track' : p.tracks.length + ' tracks';
+            a.addEventListener('click', function (e) {
+                if (window.ytdlPl) ytdlPl.open(p.id);
+                var card = document.querySelector('[data-pl-card="' + p.id + '"]');
+                if (card) { e.preventDefault(); card.scrollIntoView({ block: 'start', behavior: 'smooth' }); }
+            });
+            return a;
+        }));
+    }
+
     // ===== Exit animation for Blazor dialogs =====
     // Blazor deletes a closed modal at once; play the exit on an inert copy instead (160ms, see app.css).
     function watchDialogs() {
@@ -282,14 +325,14 @@ window.ytdlUI = (function () {
         }).observe(host, { childList: true, subtree: true });
     }
 
-    function refresh() { setTitle(); bindChips(); applyRows(); paintStorage(); paintVersion(); }
+    function refresh() { setTitle(); bindChips(); applyRows(); paintStorage(); paintVersion(); paintCollection(); }
 
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape') close(); });
 
     // The title and the chips are pure DOM work — they must not wait on the Cache API
     // read that paints the offline labels, or the header sits on a stale value whenever
     // that read is slow or unavailable (e.g. an insecure origin, where caches is absent).
-    function boot() { setTitle(); bindChips(); watchDialogs(); }
+    function boot() { setTitle(); bindChips(); watchDialogs(); paintCollection(); }
     if (document.readyState !== 'loading') boot();
     else document.addEventListener('DOMContentLoaded', boot);
 

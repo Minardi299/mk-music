@@ -68,5 +68,10 @@
             <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14" /> <path d="M12 5v14" /></svg>
             Add from YouTube
         </NavLink>
+        @* Desktop only. Filled by ui.js from the device's copy of /api/playlists, so it also works offline. *@
+        <div class="side-coll" id="side-coll" hidden>
+            <div class="side-coll-h">Your collection</div>
+            <div class="side-coll-list" id="side-coll-list"></div>
+        </div>
     </nav>
 </div>
